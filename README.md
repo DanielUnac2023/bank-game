@@ -2,6 +2,10 @@
 
 Lleva el dinero de juegos de mesa de compraventa de propiedades.
 
+**Pruébalo:** https://bank-game-2dbv.onrender.com/
+
+> Usa un plan gratuito: si lleva un rato sin visitas, tarda cerca de un minuto en abrir.
+
 ## Qué hace
 
 - Dos modos: un solo dispositivo, o cada jugador en su celular uniéndose por QR.
