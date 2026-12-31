@@ -1,7 +1,7 @@
 // Reglas de la partida virtual. act() recibe el estado y devuelve uno nuevo;
 // el azar (rng) lo pone el servidor, así ningún celular decide los dados.
 import { BANK } from '../game/config.js';
-import { CARDS, COLORS, inGroup, JAIL, PROPERTIES, SQUARES } from './board.js';
+import { CARDS, COLORS, HOTEL_SUPPLY, HOUSE_SUPPLY, inGroup, JAIL, PROPERTIES, SQUARES } from './board.js';
 
 export const TOKENS = ['🦜', '🐢', '🦋', '🐸', '🦥', '🐬'];
 export const MAX_PLAYERS = TOKENS.length;
@@ -113,6 +113,15 @@ export const unmortgageCost = (squareId) => Math.ceil(mortgageValue(squareId) * 
 const hasBuildings = (game, group) =>
   group !== undefined && inGroup(group).some((s) => game.props[s.id].houses > 0);
 
+// El banco tiene un número limitado de casas y hoteles.
+export function supply(game) {
+  const levels = Object.values(game.props).map((p) => p.houses);
+  return {
+    houses: HOUSE_SUPPLY - levels.filter((n) => n < 5).reduce((a, b) => a + b, 0),
+    hotels: HOTEL_SUPPLY - levels.filter((n) => n === 5).length,
+  };
+}
+
 export function buildCost(game, squareId) {
   const tier = COLORS[SQUARES[squareId].group].tier;
   return game.config.prices[tier][game.props[squareId].houses === 4 ? 'hotel' : 'house'].buy;
@@ -145,6 +154,8 @@ export function whyNot(game, playerId, kind, squareId) {
     if (inGroup(square.group).some((s) => game.props[s.id].mortgaged)) return 'Hay hipotecas en ese color.';
     if (prop.houses >= 5) return 'Ya tiene hotel.';
     if (prop.houses > Math.min(...levels)) return 'Construye parejo en todo el color.';
+    if (prop.houses === 4 && !supply(game).hotels) return 'El banco no tiene hoteles.';
+    if (prop.houses < 4 && !supply(game).houses) return 'El banco no tiene casas.';
     return money < buildCost(game, squareId) ? 'No te alcanza.' : null;
   }
   if (!prop.houses) return 'No tiene construcciones.';
@@ -161,8 +172,11 @@ function manage(game, playerId, kind, squareId) {
     prop.houses += 1;
     move$(game, playerId, BANK, cost, `${prop.houses === 5 ? 'hotel' : 'casa'} en ${name}`);
   } else if (kind === 'sell') {
-    const value = sellValue(game, squareId);
-    prop.houses -= 1;
+    let value = sellValue(game, squareId);
+    // Al vender un hotel sin 4 casas disponibles, también se venden las que faltan.
+    const left = prop.houses === 5 ? Math.min(4, supply(game).houses) : prop.houses - 1;
+    if (prop.houses === 5) value += (4 - left) * sellValue(game, squareId, 4);
+    prop.houses = left;
     move$(game, BANK, playerId, value, `venta en ${name}`);
   } else if (kind === 'mortgage') {
     prop.mortgaged = true;
@@ -291,6 +305,14 @@ function award(game, squareId, playerId, price) {
   });
 }
 
+// Quien recibe una propiedad hipotecada paga el 10 % de interés.
+function mortgageInterest(game, playerId, squareIds) {
+  for (const id of squareIds) {
+    if (!game.props[id].mortgaged) continue;
+    charge(game, playerId, BANK, Math.ceil(mortgageValue(id) * 0.1), `interés de ${SQUARES[id].name}`);
+  }
+}
+
 function settleAuction(game) {
   const auction = game.pending;
   if (auction?.type !== 'auction') return;
@@ -307,6 +329,7 @@ function leave(game, player) {
   const creditor = game.debts.find((d) => d.from === player.id)?.to ?? BANK;
   const heir = creditor !== BANK && !playerOf(game, creditor).out ? creditor : BANK;
   const wasTurn = current(game).id === player.id;
+  const inherited = [];
 
   for (const square of PROPERTIES) {
     const prop = game.props[square.id];
@@ -317,6 +340,7 @@ function leave(game, player) {
     }
     prop.owner = heir === BANK ? null : heir;
     if (heir === BANK) prop.mortgaged = false;
+    else inherited.push(square.id);
   }
   if (player.money > 0) move$(game, player.id, heir, player.money, 'quiebra');
   if (heir !== BANK) playerOf(game, heir).passes += player.passes;
@@ -325,6 +349,7 @@ function leave(game, player) {
 
   game.debts = game.debts.filter((d) => d.from !== player.id && d.to !== player.id);
   game.trades = game.trades.filter((t) => t.from !== player.id && t.to !== player.id);
+  if (heir !== BANK) mortgageInterest(game, heir, inherited);
   if (game.pending?.type === 'auction') {
     if (game.pending.leader === player.id) Object.assign(game.pending, { leader: null, bid: 0, passed: [] });
   }
@@ -380,6 +405,8 @@ function accept(game, playerId, tradeId) {
   for (const id of trade.get.props) game.props[id].owner = trade.from;
   if (trade.give.money) move$(game, trade.from, trade.to, trade.give.money, 'negocio');
   if (trade.get.money) move$(game, trade.to, trade.from, trade.get.money, 'negocio');
+  mortgageInterest(game, trade.to, trade.give.props);
+  mortgageInterest(game, trade.from, trade.get.props);
   log(game, 'buy', `${nameOf(game, trade.from)} y ${nameOf(game, trade.to)} cerraron un negocio.`);
 }
 

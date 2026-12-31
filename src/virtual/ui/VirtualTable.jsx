@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Sheet from '../../components/Sheet.jsx';
 import { PROPERTIES } from '../board.js';
-import { netWorth, playerOf } from '../rules.js';
+import { netWorth, playerOf, supply } from '../rules.js';
 import { useBoardAnimation } from './useBoardAnimation.js';
 import Board, { colorOfPlayer } from './Board.jsx';
 import ActionPanel from './ActionPanel.jsx';
@@ -15,6 +15,9 @@ function Holdings({ game, selfId, onSquare }) {
   return (
     <main className="page">
       <h1>Propiedades</h1>
+      <p className="reason">
+        En el banco quedan {supply(game).houses} casas y {supply(game).hotels} hoteles.
+      </p>
       {order.map((p) => {
         const owned = PROPERTIES.filter((s) => game.props[s.id].owner === p.id);
         return (

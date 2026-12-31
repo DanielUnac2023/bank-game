@@ -3,12 +3,12 @@ import { COLORS, SQUARES } from '../board.js';
 export const PLAYER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6'];
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 
-// Fila y columna (1 a 9) de cada casilla, en sentido horario desde arriba.
+// Fila y columna (1 a 11) de cada casilla, en sentido horario desde arriba.
 function cell(i) {
-  if (i <= 8) return [1, i + 1];
-  if (i <= 15) return [i - 7, 9];
-  if (i <= 24) return [9, 25 - i];
-  return [33 - i, 1];
+  if (i <= 10) return [1, i + 1];
+  if (i <= 20) return [i - 9, 11];
+  if (i <= 30) return [11, 31 - i];
+  return [41 - i, 1];
 }
 
 export const colorOfPlayer = (game, id) => PLAYER_COLORS[game.players.findIndex((p) => p.id === id)];
@@ -43,7 +43,7 @@ export default function Board({ game, shown, rolling, card, onSquare, children }
           >
             {square.group !== undefined && <span className="band" style={{ background: COLORS[square.group].color }} />}
             {square.icon && <span className="icon">{square.icon}</span>}
-            <span className="label">{square.name}</span>
+            <span className="label">{square.short ?? square.name}</span>
             {prop?.houses > 0 && (
               <span className="buildings">{prop.houses === 5 ? '🏨' : '🏠'.repeat(prop.houses)}</span>
             )}
@@ -58,6 +58,7 @@ export default function Board({ game, shown, rolling, card, onSquare, children }
             <Die key={i} value={value} rolling={rolling} />
           ))}
         </div>
+        <strong className="title">Magnate Casero</strong>
         {children}
         {card && (
           <div className="card-flip" key={card.seq} role="status">
@@ -75,8 +76,8 @@ export default function Board({ game, shown, rolling, card, onSquare, children }
               key={p.id}
               className={game.players[game.turn].id === p.id ? 'token turn' : 'token'}
               style={{
-                left: `calc(${((column - 1) * 100) / 9}% + ${(i % 3) * 3}%)`,
-                top: `calc(${((row - 1) * 100) / 9}% + ${3 + Math.floor(i / 3) * 4}%)`,
+                left: `calc(${((column - 1) * 100) / 11}% + ${(i % 3) * 2.4}%)`,
+                top: `calc(${((row - 1) * 100) / 11}% + ${3 + Math.floor(i / 3) * 3.2}%)`,
                 background: colorOfPlayer(game, p.id),
               }}
             >

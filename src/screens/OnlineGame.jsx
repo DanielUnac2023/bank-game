@@ -65,7 +65,7 @@ function Lobby({ room, addresses, request }) {
   return (
     <main className="page">
       <h1>Sala {room.code}</h1>
-      {room.mode === 'virtual' && <p>Partida 100% virtual: Gira por Colombia.</p>}
+      {room.mode === 'virtual' && <p>Partida 100% virtual: Magnate Casero.</p>}
       {room.isHost ? (
         <QrLink suffix={`?sala=${room.code}`} addresses={addresses} />
       ) : (

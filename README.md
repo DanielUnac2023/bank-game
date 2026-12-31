@@ -16,7 +16,7 @@ Lleva el dinero de juegos de mesa de compraventa de propiedades.
 
 ## Partida 100% virtual
 
-Tablero original "Gira por Colombia" de 32 casillas: dados en el servidor,
+"Magnate Casero", un tablero propio de 40 casillas: dados en el servidor,
 compra, subasta, arriendos, casas y hoteles, hipotecas, negocios entre
 jugadores, retén, cartas Sorpresa y quiebra. Las reglas están en
 `src/virtual/rules.js`.

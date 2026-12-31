@@ -12,9 +12,9 @@ const newGame = (names = ['Ana', 'Luis', 'Eva']) => r.createVirtualGame(DEFAULT_
 const own = (game, playerId, ...ids) => ids.forEach((id) => (game.props[id].owner = playerId));
 
 describe('tablero', () => {
-  it('tiene 32 casillas y 23 propiedades', () => {
-    expect(SQUARES).toHaveLength(32);
-    expect(PROPERTIES).toHaveLength(23);
+  it('tiene 40 casillas y 28 propiedades', () => {
+    expect(SQUARES).toHaveLength(40);
+    expect(PROPERTIES).toHaveLength(28);
   });
 });
 
@@ -34,7 +34,7 @@ describe('turnos y compras', () => {
     let game = newGame();
     own(game, 'p2', 6);
     game = r.act(game, 'p1', { type: 'roll' }, dice(3, 3));
-    expect(game.players[1].money).toBe(1508);
+    expect(game.players[1].money).toBe(1507);
     expect(r.phaseOf(game)).toBe('roll');
   });
 
@@ -51,7 +51,7 @@ describe('turnos y compras', () => {
 
   it('paga salario al dar la vuelta', () => {
     const start = newGame();
-    start.players[0].pos = 30;
+    start.players[0].pos = 38;
     own(start, 'p1', 1);
     const game = r.act(start, 'p1', { type: 'roll' }, dice(1, 2));
     expect(game.players[0]).toMatchObject({ pos: 1, money: 1700 });
@@ -61,7 +61,7 @@ describe('turnos y compras', () => {
     const start = newGame();
     start.doubles = 2;
     const game = r.act(start, 'p1', { type: 'roll' }, dice(2, 2));
-    expect(game.players[0]).toMatchObject({ inJail: true, pos: 8 });
+    expect(game.players[0]).toMatchObject({ inJail: true, pos: 10 });
     expect(r.phaseOf(game)).toBe('end');
   });
 });
@@ -119,6 +119,29 @@ describe('deudas y final', () => {
     const game = r.retire(newGame(), 'p1');
     expect(game.turn).toBe(1);
     expect(game.players[0].out).toBe(true);
+  });
+});
+
+describe('reglas clásicas', () => {
+  it('el banco tiene 32 casas y 12 hoteles', () => {
+    let game = newGame();
+    own(game, 'p1', 1, 3);
+    for (const id of [6, 7, 9, 11, 12, 14, 16, 17]) game.props[id].houses = 4;
+    expect(r.supply(game).houses).toBe(0);
+    expect(() => r.act(game, 'p1', { type: 'build', square: 1 })).toThrow('casas');
+    game.props[1].houses = game.props[3].houses = 5;
+    game = r.act(game, 'p1', { type: 'sell', square: 1 });
+    expect(game.props[1].houses).toBe(0);
+    expect(game.players[0].money).toBe(1500 + 25 * 5);
+  });
+
+  it('cobra interés al recibir una hipotecada', () => {
+    let game = newGame();
+    own(game, 'p1', 1);
+    game.props[1].mortgaged = true;
+    game = r.act(game, 'p1', { type: 'offer', to: 'p2', give: { props: [1] } });
+    game = r.act(game, 'p2', { type: 'accept', tradeId: game.trades[0].id });
+    expect(game.players[1].money).toBe(1497);
   });
 });
 

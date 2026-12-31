@@ -44,7 +44,7 @@ export default function App() {
         👥 Cada uno en su celular<small>Se entran escaneando un QR</small>
       </button>
       <button className="action" onClick={() => setMode('virtual')}>
-        🌎 Partida 100% virtual<small>Tablero, dados y propiedades en línea</small>
+        🌎 Magnate Casero · 100% virtual<small>Tablero, dados y propiedades en línea</small>
       </button>
     </main>
   );

@@ -39,7 +39,7 @@ export default function SquareSheet({ game, squareId, selfId, dispatch, onClose 
         <div className="swatch" style={{ background: COLORS[square.group].color }} />
       )}
       <p>
-        Precio ${square.price} · {prop.owner ? `de ${nameOf(game, prop.owner)}` : 'sin dueño'}
+        {square.place && `${square.place} · `}Precio ${square.price} · {prop.owner ? `de ${nameOf(game, prop.owner)}` : 'sin dueño'}
         {prop.mortgaged && ' · hipotecada'}
       </p>
       {square.type === 'city' && (
@@ -48,7 +48,7 @@ export default function SquareSheet({ game, squareId, selfId, dispatch, onClose 
           color tiene {inGroup(square.group).length} propiedades.
         </p>
       )}
-      {square.type === 'transport' && <p>Arriendo: $25, $50 o $100 según cuántos transportes tenga el dueño.</p>}
+      {square.type === 'transport' && <p>Arriendo: $25, $50, $100 o $200 según cuántos transportes tenga el dueño.</p>}
       {square.type === 'service' && <p>Arriendo: los dados × 4, o × 10 con los dos servicios.</p>}
 
       {prop.owner === selfId &&
