@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 import { applyAction, cleanConfig } from '../src/game/actions.js';
 import { DEFAULT_CONFIG } from '../src/game/config.js';
 import { createGame } from '../src/game/engine.js';
+import { act as playVirtual, createVirtualGame, MAX_PLAYERS as MAX_TOKENS, retire } from '../src/virtual/rules.js';
 
 export const TTL = 24 * 60 * 60 * 1000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -77,14 +78,16 @@ export function createStore({ file = null, now = Date.now } = {}) {
     sweep,
     member,
 
-    create(name, config) {
+    // mode: 'money' lleva solo la plata; 'virtual' juega con tablero.
+    create(name, config, mode = 'money') {
       sweep();
       if (rooms.size >= MAX_ROOMS) throw new Error('Hay demasiadas partidas abiertas.');
       let code;
       do {
         code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
       } while (rooms.has(code));
-      const room = { code, config: cleanConfig(config, DEFAULT_CONFIG), players: [], game: null };
+      if (mode !== 'money' && mode !== 'virtual') throw new Error('Tipo de partida no válido.');
+      const room = { code, mode, config: cleanConfig(config, DEFAULT_CONFIG), players: [], game: null };
       const { token } = newPlayer(room, name);
       rooms.set(code, room);
       touch(room);
@@ -94,7 +97,8 @@ export function createStore({ file = null, now = Date.now } = {}) {
     join(code, name) {
       const room = get(code);
       if (room.game) throw new Error('La partida ya empezó. Pide al anfitrión tu QR de reconexión.');
-      if (room.players.length >= MAX_PLAYERS) throw new Error('La partida está llena.');
+      const max = room.mode === 'virtual' ? MAX_TOKENS : MAX_PLAYERS;
+      if (room.players.length >= max) throw new Error('La partida está llena.');
       const { token } = newPlayer(room, name);
       touch(room);
       return { code: room.code, token };
@@ -114,14 +118,31 @@ export function createStore({ file = null, now = Date.now } = {}) {
       const room = host(code, token);
       if (room.game) throw new Error('La partida ya empezó.');
       if (room.players.length < 2) throw new Error('Se necesitan al menos 2 jugadores.');
-      room.game = createGame(room.config, room.players.map((p) => p.name), now());
+      const names = room.players.map((p) => p.name);
+      room.game =
+        room.mode === 'virtual' ? createVirtualGame(room.config, names) : createGame(room.config, names, now());
       touch(room);
     },
 
-    act(code, token, action) {
+    act(code, token, action, connected = new Set()) {
       const { room, index, isHost } = member(code, token);
       if (!room.game) throw new Error('La partida todavía no empieza.');
-      const actor = { actorId: room.game.players[index].id, isBanker: isHost };
+      const playerId = room.game.players[index].id;
+      if (room.mode === 'virtual') {
+        if (action?.type === 'retire') {
+          if (!isHost) throw new Error('Solo el anfitrión puede hacer eso.');
+          const target = room.game.players.findIndex((p) => p.id === action.playerId);
+          if (target < 1 || connected.has(room.players[target].token)) {
+            throw new Error('Solo se puede retirar a quien está sin conexión.');
+          }
+          room.game = retire(room.game, action.playerId);
+        } else {
+          room.game = playVirtual(room.game, playerId, action);
+        }
+        touch(room);
+        return null;
+      }
+      const actor = { actorId: playerId, isBanker: isHost };
       room.game = applyAction(room.game, actor, action, now());
       touch(room);
       return room.game.entries.at(-1);
@@ -143,13 +164,16 @@ export function createStore({ file = null, now = Date.now } = {}) {
     // Lo que ve un jugador. Los tokens nunca salen de aquí.
     view(code, token, connected = new Set()) {
       const { room, index, isHost } = member(code, token);
+      // El orden de las cartas no sale del servidor.
+      const game = room.game?.deck ? { ...room.game, deck: undefined } : room.game;
       return {
         code: room.code,
+        mode: room.mode ?? 'money',
         isHost,
         youIndex: index,
         you: room.game?.players[index].id ?? null,
         players: room.players.map((p) => ({ name: p.name, connected: connected.has(p.token) })),
-        game: room.game,
+        game,
       };
     },
   };

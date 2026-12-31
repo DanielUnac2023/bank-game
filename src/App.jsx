@@ -30,7 +30,9 @@ export default function App() {
   };
 
   if (mode === 'local') return <LocalGame onExit={exit} />;
-  if (mode === 'online') return <OnlineGame code={code} onExit={exit} />;
+  if (mode === 'online' || mode === 'virtual') {
+    return <OnlineGame code={code} virtual={mode === 'virtual'} onExit={exit} />;
+  }
 
   return (
     <main className="page">
@@ -40,6 +42,9 @@ export default function App() {
       </button>
       <button className="action" onClick={() => setMode('online')}>
         👥 Cada uno en su celular<small>Se entran escaneando un QR</small>
+      </button>
+      <button className="action" onClick={() => setMode('virtual')}>
+        🌎 Partida 100% virtual<small>Tablero, dados y propiedades en línea</small>
       </button>
     </main>
   );

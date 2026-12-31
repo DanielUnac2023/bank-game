@@ -8,10 +8,18 @@ Lleva el dinero de juegos de mesa de compraventa de propiedades.
 
 ## Qué hace
 
-- Dos modos: un solo dispositivo, o cada jugador en su celular uniéndose por QR.
+- Tres modos: un solo dispositivo, cada jugador en su celular uniéndose por QR,
+  o partida 100% virtual con tablero.
 - Historial compartido en tiempo real, con correcciones que quedan a la vista.
 - Botones flotantes que cada jugador acomoda a su gusto.
 - Partidas temporales, sin cuentas ni contraseñas.
+
+## Partida 100% virtual
+
+Tablero original "Gira por Colombia" de 32 casillas: dados en el servidor,
+compra, subasta, arriendos, casas y hoteles, hipotecas, negocios entre
+jugadores, retén, cartas Sorpresa y quiebra. Las reglas están en
+`src/virtual/rules.js`.
 
 ## Cómo está hecho
 

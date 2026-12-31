@@ -4,11 +4,14 @@ import { useRoom } from '../useRoom.js';
 import { useNotice } from '../useNotice.jsx';
 import ConfigFields from '../components/ConfigFields.jsx';
 import QrLink from '../components/QrLink.jsx';
-import Sheet from '../components/Sheet.jsx';
+import Reconnect from '../components/Reconnect.jsx';
+import VirtualTable from '../virtual/ui/VirtualTable.jsx';
+import Ranking from '../virtual/ui/Ranking.jsx';
+import { MAX_PLAYERS } from '../virtual/rules.js';
 import Table from '../components/Table.jsx';
 import Summary from './Summary.jsx';
 
-function Entry({ code, onEnter, onBack }) {
+function Entry({ code, virtual, onEnter, onBack }) {
   const [name, setName] = useState('');
   const [joinCode, setJoinCode] = useState(code);
   const [config, setConfig] = useState(DEFAULT_CONFIG);
@@ -16,7 +19,7 @@ function Entry({ code, onEnter, onBack }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if (creating) onEnter('create', { name, config });
+    if (creating) onEnter('create', { name, config, mode: virtual ? 'virtual' : 'money' });
     else onEnter('join', { code: joinCode, name });
   };
 
@@ -25,7 +28,8 @@ function Entry({ code, onEnter, onBack }) {
       <button type="button" onClick={onBack}>
         ← Volver
       </button>
-      <h1>{creating ? 'Crear partida' : 'Unirse a una partida'}</h1>
+      <h1>{creating ? (virtual ? 'Crear partida virtual' : 'Crear partida') : 'Unirse a una partida'}</h1>
+      {creating && virtual && <p>Tablero, dados y propiedades en la pantalla. De 2 a {MAX_PLAYERS} jugadores.</p>}
       <input
         aria-label="Tu nombre"
         placeholder="Tu nombre"
@@ -35,7 +39,7 @@ function Entry({ code, onEnter, onBack }) {
         onChange={(e) => setName(e.target.value)}
       />
       {creating ? (
-        <ConfigFields config={config} onChange={setConfig} />
+        <ConfigFields config={config} onChange={setConfig} virtual={virtual} />
       ) : (
         <input
           aria-label="Código de la partida"
@@ -61,6 +65,7 @@ function Lobby({ room, addresses, request }) {
   return (
     <main className="page">
       <h1>Sala {room.code}</h1>
+      {room.mode === 'virtual' && <p>Partida 100% virtual: Gira por Colombia.</p>}
       {room.isHost ? (
         <QrLink suffix={`?sala=${room.code}`} addresses={addresses} />
       ) : (
@@ -95,42 +100,13 @@ function Lobby({ room, addresses, request }) {
   );
 }
 
-// Para quien cambió de celular o borró el navegador.
-function Reconnect({ room, addresses, request }) {
-  const [player, setPlayer] = useState(null);
-
-  const show = async (index) => {
-    const reply = await request('rejoin', { index });
-    if (reply) setPlayer({ index, token: reply.token });
-  };
-
-  return (
-    <section className="card">
-      <h2>Reconectar un jugador</h2>
-      <div className="players wrap">
-        {room.players.map((p, i) => (
-          <button key={p.name} onClick={() => show(i)}>
-            {p.name} {p.connected ? '🟢' : '⚪'}
-          </button>
-        ))}
-      </div>
-      {player && (
-        <Sheet title={`QR de ${room.players[player.index].name}`} onClose={() => setPlayer(null)}>
-          <p>Que solo lo escanee esa persona: con él entra con su saldo.</p>
-          <QrLink suffix={`#volver=${room.code}.${player.token}`} addresses={addresses} />
-        </Sheet>
-      )}
-    </section>
-  );
-}
-
-export default function OnlineGame({ code, onExit }) {
+export default function OnlineGame({ code, virtual, onExit }) {
   const [toast, notify] = useNotice();
   const { room, finished, online, addresses, request, enter } = useRoom(notify);
 
   const dispatch = async (action) => {
     const reply = await request('action', { action });
-    if (reply) notify(true, `✓ ${reply.label}`);
+    if (reply?.label) notify(true, `✓ ${reply.label}`);
     return Boolean(reply);
   };
 
@@ -143,13 +119,34 @@ export default function OnlineGame({ code, onExit }) {
           Volver al inicio
         </button>
       </main>
+    ) : finished.props ? (
+      <main className="page">
+        <h1>Resumen final</h1>
+        <p>Ordenado por patrimonio. Los datos de la partida ya se borraron.</p>
+        <Ranking game={finished} />
+        <button className="primary" onClick={onExit}>
+          Nueva partida
+        </button>
+      </main>
     ) : (
       <Summary game={finished} onClose={onExit} />
     );
   } else if (!room) {
-    screen = <Entry code={code} onEnter={enter} onBack={onExit} />;
+    screen = <Entry code={code} virtual={virtual} onEnter={enter} onBack={onExit} />;
   } else if (!room.game) {
     screen = <Lobby room={room} addresses={addresses} request={request} />;
+  } else if (room.mode === 'virtual') {
+    screen = (
+      <VirtualTable
+        game={room.game}
+        players={room.players}
+        selfId={room.you}
+        isHost={room.isHost}
+        dispatch={dispatch}
+        onFinish={() => request('finish')}
+        extra={<Reconnect room={room} addresses={addresses} request={request} />}
+      />
+    );
   } else {
     screen = (
       <Table

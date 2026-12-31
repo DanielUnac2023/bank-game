@@ -15,7 +15,10 @@ const PRICE_FIELDS = [
   ['hotel', 'sell', 'Hotel: venta'],
 ];
 
-export default function ConfigFields({ config, onChange }) {
+// En el tablero virtual los impuestos tienen otros nombres.
+const VIRTUAL_LABELS = { incomeTax: 'Predial', luxuryTax: 'Valorización', jailFine: 'Multa del retén' };
+
+export default function ConfigFields({ config, onChange, virtual }) {
   const setPrice = (groupId, type, op, value) =>
     onChange({
       ...config,
@@ -45,7 +48,7 @@ export default function ConfigFields({ config, onChange }) {
       <summary>Cambiar valores iniciales</summary>
       {FIELDS.map(([key, label]) => (
         <label className="field" key={key}>
-          {label}
+          {(virtual && VIRTUAL_LABELS[key]) || label}
           {numberInput(config[key], (v) => onChange({ ...config, [key]: v }))}
         </label>
       ))}

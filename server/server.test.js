@@ -59,6 +59,35 @@ describe('salas', () => {
   });
 });
 
+describe('partida virtual', () => {
+  const started = () => {
+    const store = createStore();
+    const host = store.create('Ana', DEFAULT_CONFIG, 'virtual');
+    const guest = store.join(host.code, 'Luis');
+    store.start(host.code, host.token);
+    return { store, code: host.code, host: host.token, guest: guest.token };
+  };
+
+  it('cada quien juega solo su turno y no ve las cartas', () => {
+    const { store, code, host, guest } = started();
+    expect(() => store.act(code, guest, { type: 'roll' })).toThrow('turno');
+    store.act(code, host, { type: 'roll' });
+    const view = store.view(code, guest);
+    expect(view.mode).toBe('virtual');
+    expect(view.game.dice).toHaveLength(2);
+    expect(view.game.deck).toBeUndefined();
+  });
+
+  it('solo el anfitrión retira, y solo a quien está desconectado', () => {
+    const { store, code, host, guest } = started();
+    const retire = { type: 'retire', playerId: 'p2' };
+    expect(() => store.act(code, guest, retire)).toThrow('anfitrión');
+    expect(() => store.act(code, host, retire, new Set([host, guest]))).toThrow('sin conexión');
+    store.act(code, host, retire, new Set([host]));
+    expect(store.view(code, host).game.winner).toBe('p1');
+  });
+});
+
 describe('conexión', () => {
   let server;
   let url;

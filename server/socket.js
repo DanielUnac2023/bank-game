@@ -48,8 +48,8 @@ export function attachSockets(httpServer, store) {
       });
     const mine = () => [socket.data.code, socket.data.token];
 
-    on('create', ({ name, config }) => {
-      const session = store.create(name, config);
+    on('create', ({ name, config, mode }) => {
+      const session = store.create(name, config, mode);
       enter(socket, session.code, session.token);
       return session;
     });
@@ -71,9 +71,10 @@ export function attachSockets(httpServer, store) {
       broadcast(socket.data.code);
     });
     on('action', ({ action }) => {
-      const entry = store.act(...mine(), action);
+      const connected = new Set(socketsIn(socket.data.code).map((s) => s.data.token));
+      const entry = store.act(...mine(), action, connected);
       broadcast(socket.data.code);
-      return { label: entry.label };
+      return { label: entry?.label };
     });
     on('rejoin', ({ index }) => ({ token: store.rejoinToken(...mine(), index) }));
     on('lan', () => ({ addresses: lanAddresses() }));
