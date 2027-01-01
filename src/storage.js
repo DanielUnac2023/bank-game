@@ -31,6 +31,11 @@ export const saveGame = (game) => write(GAME_KEY, game);
 export const loadLayout = () => read(LAYOUT_KEY);
 export const saveLayout = (layout) => write(LAYOUT_KEY, layout);
 
+// Vista del tablero preferida en el celular.
+const VIEW_KEY = 'banca:vista';
+export const loadView = () => (read(VIEW_KEY) === 'paged' ? 'paged' : 'snake');
+export const saveView = (view) => write(VIEW_KEY, view);
+
 // Identificación de este celular en una partida en línea.
 const SESSION_KEY = 'banca:sala';
 export const loadSession = () => read(SESSION_KEY);

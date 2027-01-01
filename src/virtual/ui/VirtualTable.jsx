@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import Sheet from '../../components/Sheet.jsx';
 import { PROPERTIES } from '../board.js';
 import { netWorth, playerOf, supply } from '../rules.js';
+import { loadView, saveView } from '../../storage.js';
 import { useBoardAnimation } from './useBoardAnimation.js';
-import Board, { colorOfPlayer, Dice } from './Board.jsx';
+import Board, { colorOfPlayer, Dice, PAGE_SIZE, PAGES } from './Board.jsx';
 import ActionPanel from './ActionPanel.jsx';
 import SquareSheet from './SquareSheet.jsx';
 import Trade, { PropTag } from './Trade.jsx';
@@ -115,14 +116,23 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
   const [tab, setTab] = useState('board');
   const [square, setSquare] = useState(null);
   const animation = useBoardAnimation(game);
-  const snake = usePhone();
-  const followed = animation.shown[game.players[game.turn].id];
+  const phone = usePhone();
+  const [phoneView, setPhoneView] = useState(loadView);
+  const view = phone ? phoneView : 'ring';
 
-  // En el celular la pantalla sigue a la ficha de quien juega.
-  useEffect(() => {
-    if (!snake || tab !== 'board') return;
-    document.querySelector(`[data-square="${followed}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [snake, tab, followed]);
+  // Por tramos: la vista sigue a la ficha de quien juega, salvo que se esté
+  // mirando otro tramo a mano. Cualquier movimiento vuelve a seguirla.
+  const followed = animation.shown[game.players[game.turn].id];
+  const [browsing, setBrowsing] = useState(null);
+  useEffect(() => setBrowsing(null), [followed]);
+  const followedPage = Math.floor(followed / PAGE_SIZE);
+  const page = browsing ?? followedPage;
+  const turnPage = (step) => setBrowsing((page + step + PAGES) % PAGES);
+
+  const chooseView = (next) => {
+    setPhoneView(next);
+    saveView(next);
+  };
   const offers = game.trades.filter((t) => t.to === selfId).length;
   const last = game.events.filter((e) => e.type !== 'money' && e.type !== 'card').at(-1);
   const lastMoney = game.events.filter((e) => e.type === 'money').at(-1);
@@ -145,7 +155,7 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
   return (
     <div className="app virtual">
       {tab === 'board' && (
-        <div className="stage">
+        <div className={phone ? 'stage phone' : 'stage'}>
           <header className="players">
             {game.players.map((p) => (
               <div
@@ -168,11 +178,57 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
               </div>
             ))}
           </header>
-          <Board game={game} snake={snake} {...animation} onSquare={setSquare}>
+          {phone && (
+            <div className="views" role="group" aria-label="Vista del tablero">
+              {[
+                ['snake', 'Tablero completo'],
+                ['paged', 'Por tramos'],
+              ].map(([id, label]) => (
+                <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => chooseView(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <Board
+            key={view === 'paged' ? page : view}
+            game={game}
+            view={view}
+            page={page}
+            {...animation}
+            onSquare={setSquare}
+          >
             {news}
           </Board>
+          {view === 'paged' && (
+            <div className="pager">
+              <button aria-label="Casillas anteriores" onClick={() => turnPage(-1)}>
+                ◀
+              </button>
+              <div>
+                <strong>
+                  Casillas {page * PAGE_SIZE + 1} a {(page + 1) * PAGE_SIZE}
+                </strong>
+                <span className="who">
+                  {game.players
+                    .filter((p) => !p.out)
+                    .map((p) => {
+                      const at = Math.floor(animation.shown[p.id] / PAGE_SIZE);
+                      return (
+                        <button key={p.id} className={at === page ? 'here' : ''} aria-label={`Ver a ${p.name}`} onClick={() => setBrowsing(at)}>
+                          {p.token}
+                        </button>
+                      );
+                    })}
+                </span>
+              </div>
+              <button aria-label="Casillas siguientes" onClick={() => turnPage(1)}>
+                ▶
+              </button>
+            </div>
+          )}
           <div className="dock">
-            {snake && (
+            {phone && (
               <div className="hud">
                 <Dice game={game} rolling={animation.rolling} />
                 <div>{news}</div>
