@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Sheet from '../../components/Sheet.jsx';
 import { PROPERTIES } from '../board.js';
 import { netWorth, phaseOf, playerOf, supply } from '../rules.js';
-import { loadView, saveView } from '../../storage.js';
+import { loadMotion, loadView, saveMotion, saveView } from '../../storage.js';
 import { useBoardAnimation } from './useBoardAnimation.js';
 import Board, { colorOfPlayer, Dice, PAGE_SIZE, PAGES } from './Board.jsx';
 import ActionPanel from './ActionPanel.jsx';
@@ -161,6 +161,20 @@ export default function VirtualTable({ game: live, players, selfId, isHost, disp
   const page = browsing ?? followedPage;
   const turnPage = (step) => setBrowsing((page + step + PAGES) % PAGES);
 
+  const [motion, setMotion] = useState(loadMotion);
+  const motionButton = (
+    <button
+      className="motion"
+      aria-pressed={motion}
+      onClick={() => {
+        setMotion(!motion);
+        saveMotion(!motion);
+      }}
+    >
+      ✨ Animaciones: {motion ? 'sí' : 'no'}
+    </button>
+  );
+
   const chooseView = (next) => {
     setPhoneView(next);
     saveView(next);
@@ -187,7 +201,7 @@ export default function VirtualTable({ game: live, players, selfId, isHost, disp
   ];
 
   return (
-    <div className="app virtual">
+    <div className={motion ? 'app virtual' : 'app virtual still'}>
       {tab === 'board' && (
         <div className={phone ? 'stage phone' : 'stage'}>
           <header className="players">
@@ -222,6 +236,7 @@ export default function VirtualTable({ game: live, players, selfId, isHost, disp
                   {label}
                 </button>
               ))}
+              {motionButton}
             </div>
           )}
           <Board
@@ -275,6 +290,7 @@ export default function VirtualTable({ game: live, players, selfId, isHost, disp
                 🤝 Tienes {offers === 1 ? 'una oferta' : `${offers} ofertas`}
               </button>
             )}
+            {!phone && motionButton}
           </div>
         </div>
       )}

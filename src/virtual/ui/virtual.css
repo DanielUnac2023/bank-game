@@ -251,6 +251,7 @@
 @keyframes slide { from { opacity: 0; translate: 40px 0; } }
 @keyframes fall { to { translate: 0 105vh; rotate: 2turn; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .modal, .virtual *, .virtual *::before { animation: none !important; transition: none !important; }
-}
+.virtual.still *, .virtual.still *::before { animation: none !important; transition: none !important; }
+.motion { font-size: 0.8rem; }
+.dock > .motion { display: block; margin: 12px auto 0; }
+.views .motion { flex: 0 1 auto; white-space: nowrap; }

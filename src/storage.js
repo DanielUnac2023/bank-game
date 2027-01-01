@@ -36,6 +36,11 @@ const VIEW_KEY = 'banca:vista';
 export const loadView = () => (read(VIEW_KEY) === 'paged' ? 'paged' : 'snake');
 export const saveView = (view) => write(VIEW_KEY, view);
 
+// Animaciones: si no se ha elegido, se respeta el ajuste del equipo.
+const MOTION_KEY = 'banca:animaciones';
+export const loadMotion = () => read(MOTION_KEY) ?? !matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const saveMotion = (on) => write(MOTION_KEY, on);
+
 // Identificación de este celular en una partida en línea.
 const SESSION_KEY = 'banca:sala';
 export const loadSession = () => read(SESSION_KEY);
