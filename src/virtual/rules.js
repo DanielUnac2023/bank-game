@@ -1,7 +1,7 @@
 // Reglas de la partida virtual. act() recibe el estado y devuelve uno nuevo;
 // el azar (rng) lo pone el servidor, así ningún celular decide los dados.
 import { BANK } from '../game/config.js';
-import { CARDS, COLORS, HOTEL_SUPPLY, HOUSE_SUPPLY, inGroup, JAIL, PROPERTIES, SQUARES } from './board.js';
+import { COLORS, DECKS, HOTEL_SUPPLY, HOUSE_SUPPLY, inGroup, JAIL, PROPERTIES, SQUARES } from './board.js';
 
 export const TOKENS = ['🦜', '🐢', '🦋', '🐸', '🦥', '🐬'];
 export const MAX_PLAYERS = TOKENS.length;
@@ -52,7 +52,7 @@ export function createVirtualGame(config, names, rng = Math.random) {
     pending: null,
     debts: [],
     trades: [],
-    deck: shuffle(CARDS.length, rng),
+    decks: Object.fromEntries(Object.entries(DECKS).map(([id, cards]) => [id, shuffle(cards.length, rng)])),
     events: [],
     seq: 0,
     winner: null,
@@ -190,7 +190,7 @@ function manage(game, playerId, kind, squareId) {
 /* ---------- movimiento ---------- */
 
 function goToJail(game, player) {
-  log(game, 'move', `${player.name} va al retén.`, {
+  log(game, 'move', `${player.name} va a la cárcel.`, {
     playerId: player.id,
     from: player.pos,
     to: JAIL,
@@ -226,15 +226,16 @@ function land(game, player, diceTotal) {
 }
 
 function drawCard(game, player, diceTotal) {
-  const index = game.deck.shift();
-  game.deck.push(index);
-  const card = CARDS[index];
-  log(game, 'card', card.text, { playerId: player.id });
+  const { deck, name } = SQUARES[player.pos];
+  const index = game.decks[deck].shift();
+  game.decks[deck].push(index);
+  const card = DECKS[deck][index];
+  log(game, 'card', card.text, { playerId: player.id, title: name });
   const others = active(game).filter((p) => p.id !== player.id);
-  if (card.money > 0) move$(game, BANK, player.id, card.money, 'sorpresa');
-  if (card.money < 0) charge(game, player.id, BANK, -card.money, 'sorpresa');
-  if (card.fromEach) others.forEach((p) => charge(game, p.id, player.id, card.fromEach, 'sorpresa'));
-  if (card.toEach) others.forEach((p) => charge(game, player.id, p.id, card.toEach, 'sorpresa'));
+  if (card.money > 0) move$(game, BANK, player.id, card.money, name);
+  if (card.money < 0) charge(game, player.id, BANK, -card.money, name);
+  if (card.fromEach) others.forEach((p) => charge(game, p.id, player.id, card.fromEach, name));
+  if (card.toEach) others.forEach((p) => charge(game, player.id, p.id, card.toEach, name));
   if (card.pass) player.passes += 1;
   if (card.jail) goToJail(game, player);
   if (card.goTo !== undefined) moveTo(game, player, card.goTo, { diceTotal });
@@ -271,7 +272,7 @@ function roll(game, player, rng) {
     if (!double) {
       player.jailTurns += 1;
       if (player.jailTurns < 3) return;
-      charge(game, player.id, BANK, game.config.jailFine, 'salida del retén');
+      charge(game, player.id, BANK, game.config.jailFine, 'salida de la cárcel');
     }
     player.inJail = false;
   } else if (double) {
@@ -466,14 +467,14 @@ export function act(state, playerId, action, rng = Math.random) {
     case 'payFine':
     case 'useCard':
       need('roll');
-      if (!player.inJail) fail('No estás en el retén.');
+      if (!player.inJail) fail('No estás en la cárcel.');
       if (type === 'useCard') {
         if (!player.passes) fail('No tienes salvoconducto.');
         player.passes -= 1;
         log(game, 'info', `${player.name} usó un salvoconducto.`);
       } else {
         if (player.money < game.config.jailFine) fail('No te alcanza.');
-        move$(game, playerId, BANK, game.config.jailFine, 'salida del retén');
+        move$(game, playerId, BANK, game.config.jailFine, 'salida de la cárcel');
       }
       player.inJail = false;
       break;

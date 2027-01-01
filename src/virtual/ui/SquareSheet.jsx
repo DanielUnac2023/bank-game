@@ -4,10 +4,10 @@ import { buildCost, mortgageValue, nameOf, rentOf, sellValue, unmortgageCost, wh
 
 const HELP = {
   start: 'Cada vez que pasas por aquí recibes el salario.',
-  jail: 'Si estás solo de visita, no pasa nada. Retenido: saca dobles, paga la multa o usa un salvoconducto.',
+  jail: 'Si estás solo de visita, no pasa nada. Preso: saca dobles, paga la multa o usa un salvoconducto.',
   rest: 'Descanso: no pasa nada.',
-  gojail: 'Vas directo al retén.',
-  card: 'Sacas una carta Sorpresa.',
+  gojail: 'Vas directo a la cárcel.',
+  card: 'Sacas una carta.',
 };
 
 export default function SquareSheet({ game, squareId, selfId, dispatch, onClose }) {
@@ -48,7 +48,7 @@ export default function SquareSheet({ game, squareId, selfId, dispatch, onClose 
           color tiene {inGroup(square.group).length} propiedades.
         </p>
       )}
-      {square.type === 'transport' && <p>Arriendo: $25, $50, $100 o $200 según cuántos transportes tenga el dueño.</p>}
+      {square.type === 'transport' && <p>Arriendo: $25, $50, $100 o $200 según cuántas estaciones tenga el dueño.</p>}
       {square.type === 'service' && <p>Arriendo: los dados × 4, o × 10 con los dos servicios.</p>}
 
       {prop.owner === selfId &&

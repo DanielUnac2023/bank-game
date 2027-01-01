@@ -165,7 +165,7 @@ export function createStore({ file = null, now = Date.now } = {}) {
     view(code, token, connected = new Set()) {
       const { room, index, isHost } = member(code, token);
       // El orden de las cartas no sale del servidor.
-      const game = room.game?.deck ? { ...room.game, deck: undefined } : room.game;
+      const game = room.game?.decks ? { ...room.game, decks: undefined } : room.game;
       return {
         code: room.code,
         mode: room.mode ?? 'money',

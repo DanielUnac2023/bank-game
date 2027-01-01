@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sheet from '../../components/Sheet.jsx';
 import { PROPERTIES } from '../board.js';
 import { netWorth, playerOf, supply } from '../rules.js';
 import { useBoardAnimation } from './useBoardAnimation.js';
-import Board, { colorOfPlayer } from './Board.jsx';
+import Board, { colorOfPlayer, Dice } from './Board.jsx';
 import ActionPanel from './ActionPanel.jsx';
 import SquareSheet from './SquareSheet.jsx';
 import Trade, { PropTag } from './Trade.jsx';
@@ -99,13 +99,40 @@ function HostPanel({ game, players, dispatch, onFinish, extra }) {
   );
 }
 
+const PHONE = matchMedia('(max-width: 700px)');
+
+function usePhone() {
+  const [phone, setPhone] = useState(PHONE.matches);
+  useEffect(() => {
+    const change = () => setPhone(PHONE.matches);
+    PHONE.addEventListener('change', change);
+    return () => PHONE.removeEventListener('change', change);
+  }, []);
+  return phone;
+}
+
 export default function VirtualTable({ game, players, selfId, isHost, dispatch, onFinish, extra }) {
   const [tab, setTab] = useState('board');
   const [square, setSquare] = useState(null);
   const animation = useBoardAnimation(game);
+  const snake = usePhone();
+  const followed = animation.shown[game.players[game.turn].id];
+
+  // En el celular la pantalla sigue a la ficha de quien juega.
+  useEffect(() => {
+    if (!snake || tab !== 'board') return;
+    document.querySelector(`[data-square="${followed}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [snake, tab, followed]);
   const offers = game.trades.filter((t) => t.to === selfId).length;
   const last = game.events.filter((e) => e.type !== 'money' && e.type !== 'card').at(-1);
   const lastMoney = game.events.filter((e) => e.type === 'money').at(-1);
+
+  const news = !animation.busy && (
+    <>
+      <p className="news">{last?.text ?? 'Empieza la partida.'}</p>
+      {lastMoney && <p className="news muted">{lastMoney.text}</p>}
+    </>
+  );
 
   const tabs = [
     ['board', '🎲', 'Tablero'],
@@ -118,7 +145,7 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
   return (
     <div className="app virtual">
       {tab === 'board' && (
-        <>
+        <div className="stage">
           <header className="players">
             {game.players.map((p) => (
               <div
@@ -141,21 +168,24 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
               </div>
             ))}
           </header>
-          <Board game={game} {...animation} onSquare={setSquare}>
-            {!animation.busy && (
-              <>
-                <p className="news">{last?.text ?? 'Empieza la partida.'}</p>
-                {lastMoney && <p className="news muted">{lastMoney.text}</p>}
-              </>
-            )}
+          <Board game={game} snake={snake} {...animation} onSquare={setSquare}>
+            {news}
           </Board>
-          <ActionPanel game={game} selfId={selfId} dispatch={dispatch} busy={animation.busy} />
-          {offers > 0 && (
-            <button className="wide notice" onClick={() => setTab('trade')}>
-              🤝 Tienes {offers === 1 ? 'una oferta' : `${offers} ofertas`}
-            </button>
-          )}
-        </>
+          <div className="dock">
+            {snake && (
+              <div className="hud">
+                <Dice game={game} rolling={animation.rolling} />
+                <div>{news}</div>
+              </div>
+            )}
+            <ActionPanel game={game} selfId={selfId} dispatch={dispatch} busy={animation.busy} />
+            {offers > 0 && (
+              <button className="wide notice" onClick={() => setTab('trade')}>
+                🤝 Tienes {offers === 1 ? 'una oferta' : `${offers} ofertas`}
+              </button>
+            )}
+          </div>
+        </div>
       )}
       {tab === 'holdings' && <Holdings game={game} selfId={selfId} onSquare={setSquare} />}
       {tab === 'trade' && <Trade game={game} selfId={selfId} dispatch={dispatch} />}
@@ -165,7 +195,7 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
           <ul className="history">
             {[...game.events].reverse().map((e) => (
               <li className="card" key={e.seq}>
-                {e.type === 'card' ? `🎁 ${e.text}` : e.text}
+                {e.type === 'card' ? `${e.title}: ${e.text}` : e.text}
               </li>
             ))}
           </ul>

@@ -75,7 +75,7 @@ describe('partida virtual', () => {
     const view = store.view(code, guest);
     expect(view.mode).toBe('virtual');
     expect(view.game.dice).toHaveLength(2);
-    expect(view.game.deck).toBeUndefined();
+    expect(view.game.decks).toBeUndefined();
   });
 
   it('solo el anfitrión retira, y solo a quien está desconectado', () => {

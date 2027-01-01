@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../game/config.js';
-import { CARDS, PROPERTIES, SQUARES } from './board.js';
+import { PROPERTIES, SQUARES } from './board.js';
 import * as r from './rules.js';
 
 // Fabrica un rng que entrega los dados pedidos.
@@ -126,7 +126,7 @@ describe('reglas clásicas', () => {
   it('el banco tiene 32 casas y 12 hoteles', () => {
     let game = newGame();
     own(game, 'p1', 1, 3);
-    for (const id of [6, 7, 9, 11, 12, 14, 16, 17]) game.props[id].houses = 4;
+    for (const id of [6, 8, 9, 11, 13, 14, 16, 18]) game.props[id].houses = 4;
     expect(r.supply(game).houses).toBe(0);
     expect(() => r.act(game, 'p1', { type: 'build', square: 1 })).toThrow('casas');
     game.props[1].houses = game.props[3].houses = 5;
@@ -156,7 +156,7 @@ describe('partidas al azar', () => {
     let finished = 0;
     for (let match = 0; match < 25; match++) {
       let game = r.createVirtualGame({ ...DEFAULT_CONFIG, initialMoney: 120, salary: 20 }, ['a', 'b', 'c', 'd'], rng);
-      for (let step = 0; step < 1500 && !game.winner; step++) {
+      for (let step = 0; step < 4000 && !game.winner; step++) {
         const player = pick(r.active(game));
         const type = rng() < 0.5 ? pick(['roll', 'buy', 'endTurn', 'payDebt', 'pass']) : pick(types);
         const owned = PROPERTIES.filter((s) => game.props[s.id].owner === player.id).map((s) => s.id);

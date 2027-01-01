@@ -16,7 +16,7 @@ const PRICE_FIELDS = [
 ];
 
 // En el tablero virtual los impuestos tienen otros nombres.
-const VIRTUAL_LABELS = { incomeTax: 'Tasa de turismo', luxuryTax: 'Exceso de equipaje', jailFine: 'Multa del retén' };
+const VIRTUAL_LABELS = { jailFine: 'Multa de la cárcel' };
 
 export default function ConfigFields({ config, onChange, virtual }) {
   const setPrice = (groupId, type, op, value) =>
