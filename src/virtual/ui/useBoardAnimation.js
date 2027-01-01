@@ -1,69 +1,62 @@
 import { useEffect, useRef, useState } from 'react';
-import { SQUARES } from '../board.js';
+import { advance, captionOf, delayOf, init, needsPlayback, receive } from '../timeline.js';
+import { nameOf } from '../rules.js';
 
-const positions = (game) => Object.fromEntries(game.players.map((p) => [p.id, p.pos]));
-
-// El estado llega completo del servidor; aquí se "actúa" lo nuevo: primero los
-// dados, luego la ficha casilla por casilla, y al final la carta.
+// Devuelve la partida tal como debe verse en este momento de la secuencia.
 export function useBoardAnimation(game) {
-  const [shown, setShown] = useState(() => positions(game));
-  const [rolling, setRolling] = useState(false);
-  const [card, setCard] = useState(null);
+  const [stage, setStage] = useState(() => init(game)); // al recargar no se repite lo viejo
   const [floats, setFloats] = useState([]);
-  const seen = useRef(game.seq); // al recargar no se repite lo viejo
-  const paths = useRef({});
+  const latest = useRef(game);
+  const floated = useRef(game.seq);
+  latest.current = game;
+
+  useEffect(() => setStage((s) => receive(s, game)), [game]);
 
   useEffect(() => {
-    const fresh = game.events.filter((e) => e.seq > seen.current);
-    seen.current = game.seq;
-    for (const event of fresh) {
-      if (event.type === 'move') (paths.current[event.playerId] ??= []).push(event);
-      if (event.type === 'roll') setRolling(true);
-      if (event.type === 'card') setCard(event);
-      if (event.type === 'money') {
-        const added = [
-          { key: `${event.seq}-from`, playerId: event.from, delta: -event.amount },
-          { key: `${event.seq}-to`, playerId: event.to, delta: event.amount },
-        ];
-        setFloats((list) => [...list, ...added]);
-        setTimeout(() => setFloats((list) => list.filter((f) => !added.includes(f))), 2200);
-      }
+    if (!stage.queue.length) return undefined;
+    const head = stage.queue[0].seq;
+    const timer = setTimeout(
+      () => setStage((s) => (s.queue[0]?.seq === head ? advance(s, latest.current) : s)),
+      delayOf(stage),
+    );
+    return () => clearTimeout(timer);
+  }, [stage]);
+
+  // La plata que sube o baja aparece cuando la secuencia llega a ese cobro.
+  useEffect(() => {
+    const due = latest.current.events.filter(
+      (e) => e.type === 'money' && e.seq > floated.current && e.seq <= stage.presented,
+    );
+    floated.current = Math.max(floated.current, stage.presented);
+    for (const event of due) {
+      const added = [
+        { key: `${event.seq}-from`, playerId: event.from, delta: -event.amount },
+        { key: `${event.seq}-to`, playerId: event.to, delta: event.amount },
+      ];
+      setFloats((list) => [...list, ...added]);
+      setTimeout(() => setFloats((list) => list.filter((f) => !added.includes(f))), 2200);
     }
-  }, [game]);
+  }, [stage.presented]);
 
-  useEffect(() => {
-    if (!rolling) return undefined;
-    const timer = setTimeout(() => setRolling(false), 800);
-    return () => clearTimeout(timer);
-  }, [rolling, game.seq]);
-
-  const moving = game.players.some((p) => shown[p.id] !== p.pos);
-
-  useEffect(() => {
-    if (rolling || !moving) return undefined;
-    const timer = setTimeout(() => {
-      const next = {};
-      for (const player of game.players) {
-        const path = paths.current[player.id];
-        const step = path?.[0];
-        if (!step) next[player.id] = player.pos;
-        else {
-          next[player.id] = step.direct ? step.to : (shown[player.id] + 1) % SQUARES.length;
-          if (next[player.id] === step.to) path.shift();
-        }
+  const busy = needsPlayback(stage, game);
+  const display = busy
+    ? {
+        ...stage.settled,
+        dice: stage.dice,
+        events: game.events.filter((e) => e.seq <= stage.presented),
+        players: stage.settled.players.map((p) => ({ ...p, money: stage.money[p.id] })),
       }
-      setShown(next);
-    }, 170);
-    return () => clearTimeout(timer);
-  }, [shown, rolling, moving, game]);
+    : game;
+  const head = stage.queue[0];
 
-  const busy = rolling || moving;
-
-  useEffect(() => {
-    if (!card || busy) return undefined;
-    const timer = setTimeout(() => setCard(null), 3500);
-    return () => clearTimeout(timer);
-  }, [card, busy]);
-
-  return { shown, rolling, busy, card: busy ? null : card, floats };
+  return {
+    display,
+    shown: stage.pos,
+    rolling: head?.type === 'roll' && stage.step !== 'result',
+    busy,
+    caption: captionOf(stage, (id) => nameOf(game, id)),
+    card: head?.type === 'card' ? head : null,
+    dismissCard: () => setStage((s) => (s.queue[0]?.type === 'card' ? advance(s, latest.current) : s)),
+    floats,
+  };
 }

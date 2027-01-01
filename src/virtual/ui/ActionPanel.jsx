@@ -60,7 +60,7 @@ function Auction({ game, me, dispatch }) {
 }
 
 // Lo que puedo hacer ahora mismo.
-export default function ActionPanel({ game, selfId, dispatch, busy }) {
+export default function ActionPanel({ game, selfId, dispatch, busy, caption }) {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const me = playerOf(game, selfId);
   const phase = phaseOf(game);
@@ -72,7 +72,13 @@ export default function ActionPanel({ game, selfId, dispatch, busy }) {
     </button>
   );
 
-  if (busy) return <div className="panel waiting">🎲 …</div>;
+  if (busy) {
+    return (
+      <div className="panel caption" role="status" key={caption}>
+        {caption ?? '…'}
+      </div>
+    );
+  }
   if (phase === 'over') return <div className="panel waiting">Partida terminada.</div>;
   if (me.out) return <div className="panel waiting">Quedaste por fuera. Puedes seguir mirando.</div>;
 

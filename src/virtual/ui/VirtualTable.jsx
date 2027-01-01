@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Sheet from '../../components/Sheet.jsx';
 import { PROPERTIES } from '../board.js';
-import { netWorth, playerOf, supply } from '../rules.js';
+import { netWorth, phaseOf, playerOf, supply } from '../rules.js';
 import { loadView, saveView } from '../../storage.js';
 import { useBoardAnimation } from './useBoardAnimation.js';
 import Board, { colorOfPlayer, Dice, PAGE_SIZE, PAGES } from './Board.jsx';
 import ActionPanel from './ActionPanel.jsx';
-import SquareSheet from './SquareSheet.jsx';
+import { CardModal, SquareModal, TurnModal } from './Modals.jsx';
 import Trade, { PropTag } from './Trade.jsx';
 import Ranking from './Ranking.jsx';
 import './virtual.css';
@@ -112,10 +112,42 @@ function usePhone() {
   return phone;
 }
 
-export default function VirtualTable({ game, players, selfId, isHost, dispatch, onFinish, extra }) {
+// Avisa, fuera del tablero, lo que van haciendo los demás.
+function useActivity(events, selfId, watching) {
+  const [notice, setNotice] = useState(null);
+  const seen = useRef(events.at(-1)?.seq ?? 0);
+  useEffect(() => {
+    const fresh = events.filter((e) => e.seq > seen.current);
+    if (!fresh.length) return;
+    seen.current = fresh.at(-1).seq;
+    const other = fresh.filter((e) => e.playerId !== selfId && e.from !== selfId).at(-1);
+    if (other) setNotice({ seq: other.seq, text: other.type === 'card' ? `${other.title}: ${other.text}` : other.text });
+  }, [events, selfId]);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  return watching ? null : notice;
+}
+
+export default function VirtualTable({ game: live, players, selfId, isHost, dispatch, onFinish, extra }) {
   const [tab, setTab] = useState('board');
   const [square, setSquare] = useState(null);
-  const animation = useBoardAnimation(game);
+  const animation = useBoardAnimation(live);
+  const game = animation.display; // lo que ya se contó en pantalla
+  const activity = useActivity(game.events, selfId, tab === 'board');
+
+  // Aviso de turno, una vez por cada vez que me toca lanzar.
+  const turnKey = `${game.events.filter((e) => e.type === 'turn').at(-1)?.seq ?? 0}-${game.doubles}`;
+  const [dismissed, setDismissed] = useState(null);
+  const myRoll = !animation.busy && game.players[game.turn].id === selfId && phaseOf(game) === 'roll';
+  const askToRoll = myRoll && dismissed !== turnKey && square === null;
+  const rollNow = () => {
+    setDismissed(turnKey);
+    setTab('board');
+    dispatch({ type: 'roll' });
+  };
   const phone = usePhone();
   const [phoneView, setPhoneView] = useState(loadView);
   const view = phone ? phoneView : 'ring';
@@ -137,7 +169,9 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
   const last = game.events.filter((e) => e.type !== 'money' && e.type !== 'card').at(-1);
   const lastMoney = game.events.filter((e) => e.type === 'money').at(-1);
 
-  const news = !animation.busy && (
+  const news = animation.busy ? (
+    <p className="news live">{animation.caption}</p>
+  ) : (
     <>
       <p className="news">{last?.text ?? 'Empieza la partida.'}</p>
       {lastMoney && <p className="news muted">{lastMoney.text}</p>}
@@ -195,7 +229,8 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
             game={game}
             view={view}
             page={page}
-            {...animation}
+            shown={animation.shown}
+            rolling={animation.rolling}
             onSquare={setSquare}
           >
             {news}
@@ -234,7 +269,7 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
                 <div>{news}</div>
               </div>
             )}
-            <ActionPanel game={game} selfId={selfId} dispatch={dispatch} busy={animation.busy} />
+            <ActionPanel game={game} selfId={selfId} dispatch={dispatch} busy={animation.busy} caption={animation.caption} />
             {offers > 0 && (
               <button className="wide notice" onClick={() => setTab('trade')}>
                 🤝 Tienes {offers === 1 ? 'una oferta' : `${offers} ofertas`}
@@ -268,13 +303,27 @@ export default function VirtualTable({ game, players, selfId, isHost, dispatch, 
       )}
 
       {square !== null && (
-        <SquareSheet
+        <SquareModal
           game={game}
           squareId={square}
           selfId={selfId}
           dispatch={dispatch}
           onClose={() => setSquare(null)}
         />
+      )}
+
+      {tab === 'board' && animation.card && (
+        <CardModal game={game} card={animation.card} onClose={animation.dismissCard} />
+      )}
+
+      {askToRoll && (
+        <TurnModal game={game} selfId={selfId} onRoll={rollNow} onClose={() => setDismissed(turnKey)} />
+      )}
+
+      {activity && (
+        <button className="toast activity" key={activity.seq} onClick={() => setTab('board')}>
+          {activity.text}
+        </button>
       )}
 
       {game.winner && !animation.busy && (

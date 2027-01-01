@@ -81,7 +81,7 @@ function Die({ value, rolling }) {
   );
 }
 
-export default function Board({ game, view, page, shown, rolling, card, onSquare, children }) {
+export default function Board({ game, view, page, shown, rolling, onSquare, children }) {
   const { cell, rows, columns } = LAYOUTS[view];
   const paged = view === 'paged';
   const squares = paged
@@ -127,12 +127,6 @@ export default function Board({ game, view, page, shown, rolling, card, onSquare
           <strong className="title">Magnate Casero</strong>
           {children}
         </div>
-      )}
-      {card && (
-          <div className="card-flip" key={card.seq} role="status">
-            <strong>{card.title}</strong>
-            <span>{card.text}</span>
-          </div>
       )}
 
       <div className="tokens" aria-hidden="true">

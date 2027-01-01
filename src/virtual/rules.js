@@ -95,6 +95,12 @@ function charge(game, from, to, amount, reason) {
 export const ownsGroup = (game, playerId, group) =>
   inGroup(group).every((s) => game.props[s.id].owner === playerId);
 
+// Arriendo base, con todo el color, de 1 a 4 casas y con hotel.
+export function rentTable(price) {
+  const base = Math.round(price * 0.08);
+  return [base, base * 2, ...RENT_FACTORS.map((f) => base * f)];
+}
+
 export function rentOf(game, squareId, diceTotal = 7) {
   const square = SQUARES[squareId];
   const { owner, houses, mortgaged } = game.props[squareId];
@@ -102,9 +108,9 @@ export function rentOf(game, squareId, diceTotal = 7) {
   const owned = (type) => PROPERTIES.filter((s) => s.type === type && game.props[s.id].owner === owner).length;
   if (square.type === 'transport') return 25 * 2 ** (owned('transport') - 1);
   if (square.type === 'service') return diceTotal * (owned('service') > 1 ? 10 : 4);
-  const base = Math.round(square.price * 0.08);
-  if (houses) return base * RENT_FACTORS[houses - 1];
-  return ownsGroup(game, owner, square.group) ? base * 2 : base;
+  const table = rentTable(square.price);
+  if (houses) return table[houses + 1];
+  return table[ownsGroup(game, owner, square.group) ? 1 : 0];
 }
 
 export const mortgageValue = (squareId) => SQUARES[squareId].price / 2;
